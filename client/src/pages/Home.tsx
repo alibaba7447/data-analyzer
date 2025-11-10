@@ -5,6 +5,8 @@ import { Upload, Download, AlertCircle, CheckCircle2 } from "lucide-react";
 import { APP_TITLE } from "@/const";
 import { useRef, useState, useEffect } from "react";
 
+type ChartType = "bar" | "pie" | "line" | "radar" | "doughnut";
+
 export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -14,6 +16,8 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [hasChart, setHasChart] = useState(false);
   const [chartData, setChartData] = useState<any>(null);
+  const [chartType, setChartType] = useState<ChartType>("bar");
+  const [rawData, setRawData] = useState<any[]>([]);
 
   const handleFileClick = () => {
     fileInputRef.current?.click();
@@ -38,7 +42,7 @@ export default function Home() {
     return { headers, data };
   };
 
-  const analyzeData = (data: any[]) => {
+  const analyzeData = (data: any[], type: ChartType) => {
     if (data.length === 0) throw new Error("Aucune donnée à analyser");
 
     // Trouver la première colonne numérique
@@ -49,9 +53,32 @@ export default function Home() {
     const column = numericColumns[0];
     const values = data.map((row) => row[column]);
 
-    // Créer des catégories pour les données
-    const labels = data.map((_, i) => `Item ${i + 1}`).slice(0, 10);
-    const chartValues = values.slice(0, 10);
+    // Adapter le nombre d'éléments selon le type de graphique
+    const maxItems = type === "pie" || type === "doughnut" ? 8 : 10;
+    const labels = data.map((_, i) => `Item ${i + 1}`).slice(0, maxItems);
+    const chartValues = values.slice(0, maxItems);
+
+    const colors = [
+      "rgba(255, 99, 132, 0.7)",
+      "rgba(54, 162, 235, 0.7)",
+      "rgba(255, 206, 86, 0.7)",
+      "rgba(75, 192, 192, 0.7)",
+      "rgba(153, 102, 255, 0.7)",
+      "rgba(255, 159, 64, 0.7)",
+      "rgba(199, 199, 199, 0.7)",
+      "rgba(83, 102, 255, 0.7)",
+    ];
+
+    const borderColors = [
+      "rgba(255, 99, 132, 1)",
+      "rgba(54, 162, 235, 1)",
+      "rgba(255, 206, 86, 1)",
+      "rgba(75, 192, 192, 1)",
+      "rgba(153, 102, 255, 1)",
+      "rgba(255, 159, 64, 1)",
+      "rgba(199, 199, 199, 1)",
+      "rgba(83, 102, 255, 1)",
+    ];
 
     return {
       labels,
@@ -59,34 +86,20 @@ export default function Home() {
         {
           label: column,
           data: chartValues,
-          backgroundColor: [
-            "rgba(255, 99, 132, 0.7)",
-            "rgba(54, 162, 235, 0.7)",
-            "rgba(255, 206, 86, 0.7)",
-            "rgba(75, 192, 192, 0.7)",
-            "rgba(153, 102, 255, 0.7)",
-            "rgba(255, 159, 64, 0.7)",
-            "rgba(199, 199, 199, 0.7)",
-            "rgba(83, 102, 255, 0.7)",
-            "rgba(255, 99, 255, 0.7)",
-            "rgba(99, 255, 132, 0.7)",
-          ],
-          borderColor: [
-            "rgba(255, 99, 132, 1)",
-            "rgba(54, 162, 235, 1)",
-            "rgba(255, 206, 86, 1)",
-            "rgba(75, 192, 192, 1)",
-            "rgba(153, 102, 255, 1)",
-            "rgba(255, 159, 64, 1)",
-            "rgba(199, 199, 199, 1)",
-            "rgba(83, 102, 255, 1)",
-            "rgba(255, 99, 255, 1)",
-            "rgba(99, 255, 132, 1)",
-          ],
+          backgroundColor: colors.slice(0, maxItems),
+          borderColor: borderColors.slice(0, maxItems),
           borderWidth: 2,
+          tension: type === "line" ? 0.4 : undefined,
         },
       ],
     };
+  };
+
+  const handleChartTypeChange = (newType: ChartType) => {
+    if (rawData.length === 0) return;
+    setChartType(newType);
+    const newChartData = analyzeData(rawData, newType);
+    setChartData(newChartData);
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -114,8 +127,10 @@ export default function Home() {
         throw new Error("Format de fichier non supporté. Utilisez CSV ou JSON.");
       }
 
-      const chart = analyzeData(parsedData);
+      setRawData(parsedData);
+      const chart = analyzeData(parsedData, "bar");
       setChartData(chart);
+      setChartType("bar");
       setHasChart(true);
       setSuccess(`Fichier "${file.name}" analysé avec succès !`);
     } catch (err: any) {
@@ -149,28 +164,34 @@ export default function Home() {
           (window as any).currentChart.destroy();
         }
 
-        (window as any).currentChart = new (window as any).Chart(ctx, {
-          type: "bar",
-          data: chartData,
-          options: {
-            responsive: true,
-            maintainAspectRatio: true,
-            plugins: {
-              legend: {
-                display: true,
-                position: "top",
-              },
-              title: {
-                display: true,
-                text: "Analyse des données",
-              },
+        const chartOptions: any = {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: {
+              display: true,
+              position: chartType === "pie" || chartType === "doughnut" ? "bottom" : "top",
             },
-            scales: {
-              y: {
-                beginAtZero: true,
-              },
+            title: {
+              display: true,
+              text: "Analyse des données",
             },
           },
+        };
+
+        // Ajouter les échelles seulement pour les graphiques qui en ont besoin
+        if (chartType !== "pie" && chartType !== "doughnut" && chartType !== "radar") {
+          chartOptions.scales = {
+            y: {
+              beginAtZero: true,
+            },
+          };
+        }
+
+        (window as any).currentChart = new (window as any).Chart(ctx, {
+          type: chartType,
+          data: chartData,
+          options: chartOptions,
         });
       }
     };
@@ -181,7 +202,7 @@ export default function Home() {
         document.head.removeChild(script);
       }
     };
-  }, [hasChart, chartData]);
+  }, [hasChart, chartData, chartType]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4">
@@ -242,6 +263,33 @@ export default function Home() {
           {hasChart && !isLoading && (
             <div>
               <h2 className="text-2xl font-semibold text-gray-800 mb-6">Étape 2 : Visualisation</h2>
+              
+              {/* Chart Type Selection */}
+              <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                <p className="text-sm font-semibold text-gray-700 mb-3">Type de graphique :</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { type: "bar" as ChartType, label: "Barres" },
+                    { type: "line" as ChartType, label: "Courbes" },
+                    { type: "pie" as ChartType, label: "Camembert" },
+                    { type: "doughnut" as ChartType, label: "Donut" },
+                    { type: "radar" as ChartType, label: "Radar" },
+                  ].map((option) => (
+                    <Button
+                      key={option.type}
+                      onClick={() => handleChartTypeChange(option.type)}
+                      className={`${
+                        chartType === option.type
+                          ? "bg-blue-600 text-white hover:bg-blue-700"
+                          : "bg-white text-gray-700 border border-gray-300 hover:bg-gray-100"
+                      } font-medium py-2 px-4 rounded-lg transition-colors`}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
               <div className="bg-white rounded-lg p-6 mb-6 border border-gray-200">
                 <canvas ref={canvasRef}></canvas>
               </div>

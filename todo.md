@@ -15,3 +15,14 @@
 - [ ] Support de plusieurs types de graphiques (barres, camembert, courbes)
 - [ ] Export en PDF
 - [ ] Aperçu des données brutes
+
+
+## Nouvelles fonctionnalités (v2)
+
+- [x] Interface de sélection du type de graphique
+- [x] Support du graphique en camembert (pie chart)
+- [x] Support du graphique en courbes (line chart)
+- [x] Support du graphique en radar
+- [x] Support du graphique en barres horizontales
+- [x] Adaptation des données selon le type de graphique
+- [x] Tests de tous les types de graphiques
